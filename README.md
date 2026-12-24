@@ -31,21 +31,21 @@ Levantamento manual dos problemas arquiteturais, de segurança e de qualidade de
 
 | # | Severidade | Problema / Anti-pattern | Arquivo / Linhas | Justificativa de Relevância |
 |---|---|---|---|---|
-| 1 | `CRITICAL` | Credenciais hardcoded | `utils.js:2-5` | Credenciais estão hardcoded no código. Por exemplo: dbPass: "senha_super_secreta_prod_123". |
-| 2 | `MEDIUM` | Queries N+1 aninhadas | `AppManager.js:37-64` | Várias queries aninhadas N+1 gera sobrecarga desnecessária de I/O no banco causando gargalo de performance. |
-| 3 | `MEDIUM` | Validação ausente | `AppManager.js:131` | Na rota DELETE /api/users/:id o parametro id não é validado. |
-| 4 | `LOW` | Magic Number | `utils:19-22` | A função badCrypto usa números mágicos sem constantes nomeadas: 10000 (iterações), 2 (trecho do Base64) e 10 (tamanho final do retorno). |
-| 5 | `LOW` | Nomenclatura de variáveis ruins | `AppManager:29-33` | O payload e as variáveis locais usam abreviações que reduzem a clareza do códgo. Por exemplo: u (req.body.usr), e (req.body.eml), p (req.body.pwd), cid (req.body.c_id) e cc (req.body.card). |
+| 1 | `CRITICAL` | Credenciais hardcoded | `src/utils.js:2-5` | Credenciais estão hardcoded no código. Por exemplo: dbPass: "senha_super_secreta_prod_123". |
+| 2 | `MEDIUM` | Queries N+1 aninhadas | `src/AppManager.js:83-128` | Várias queries aninhadas N+1 em `GET /api/admin/financial-report` geram sobrecarga desnecessária de I/O no banco causando gargalo de performance. |
+| 3 | `MEDIUM` | Validação ausente | `src/AppManager.js:131` | Na rota DELETE /api/users/:id o parametro id não é validado. |
+| 4 | `LOW` | Magic Number | `src/utils.js:19-22` | A função badCrypto usa números mágicos sem constantes nomeadas: 10000 (iterações), 2 (trecho do Base64) e 10 (tamanho final do retorno). |
+| 5 | `LOW` | Nomenclatura de variáveis ruins | `src/AppManager.js:29-33` | O payload e as variáveis locais usam abreviações que reduzem a clareza do código. Por exemplo: u (req.body.usr), e (req.body.eml), p (req.body.pwd), cid (req.body.c_id) e cc (req.body.card). |
 
 ### 3. `task-manager-api` (Python / Flask — API de Task Manager)
 
 | # | Severidade | Problema / Anti-pattern | Arquivo / Linhas | Justificativa de Relevância |
 |---|---|---|---|---|
 | 1 | `CRITICAL` | Credenciais hardcoded | `app.py:13` | Exposição de SECRET_KEY = 'super-secret-key-123' hardcoded no código. |
-| 2 | `MEDIUM` | Queries N+1 aninhadas | `task_routes.py:12-63` | Em GET /tasks, o código busca todas as tarefas com Task.query.all() e, dentro do loop, dispara queries individuais para User.query.get(t.user_id) e Category.query.get(t.category_id). |
+| 2 | `MEDIUM` | Queries N+1 aninhadas | `routes/task_routes.py:12-63` | Em GET /tasks, o código busca todas as tarefas com Task.query.all() e, dentro do loop, dispara queries individuais para User.query.get(t.user_id) e Category.query.get(t.category_id). |
 | 3 | `MEDIUM` | Duplicação de código | `vários` | A lógica que verifica se o status é diferente de 'done' e 'cancelled' está repetida manualmente em task_routes.py, user_routes.py e report_routes.py, mesmo já existindo o método Task.is_overdue() em task.py. |
-| 4 | `LOW` | Magic Number | `task_routers.py:96,99` | Limites numéricos literais usados diretamente nas rotas. Por exemplo: 3, 200. |
-| 5 | `LOW` | Nomenclatura de variáveis ruins | `category.py:14` | Variável d sendo usada reduzindo a clareza do código. |
+| 4 | `LOW` | Magic Number | `routes/task_routes.py:96,99` | Limites numéricos literais usados diretamente nas rotas. Por exemplo: 3, 200. |
+| 5 | `LOW` | Nomenclatura de variáveis ruins | `models/category.py:14` | Variável d sendo usada reduzindo a clareza do código. |
 
 ---
 
@@ -451,7 +451,7 @@ agy -i "/refactor-arch"
 
 ```bash
 cd task-manager-api
-agy -i "refactor-arch"
+agy -i "/refactor-arch"
 ```
 
 ### Como Validar que a Refatoração Funcionou

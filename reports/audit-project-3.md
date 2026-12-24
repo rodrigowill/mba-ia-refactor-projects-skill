@@ -13,12 +13,14 @@ Endpoints:     22 HTTP endpoints mapped
 ================================
 ```
 
+```text
 ================================
 ARCHITECTURE AUDIT REPORT
 ================================
 Project: task-manager-api
 Stack:   Python 3.9 + Flask 3.0.0 (Flask-SQLAlchemy 3.1.1)
 Files:   15 analyzed | ~1,158 lines of code
+```
 
 ## Summary
 CRITICAL: 2 | HIGH: 4 | MEDIUM: 3 | LOW: 3
@@ -131,6 +133,8 @@ CRITICAL: 2 | HIGH: 4 | MEDIUM: 3 | LOW: 3
 - **Impact:** Increases visual clutter and violates PEP 8 / Pythonic best practices.
 - **Recommendation:** Use `isinstance()`, direct boolean expressions, chained comparisons (`1 <= priority <= 5`), `not in` membership checks, dict literals, list comprehensions, f-strings, and one import per line.
 
+```text
 ================================
 Total: 12 findings
 ================================
+```
