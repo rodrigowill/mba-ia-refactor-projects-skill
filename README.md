@@ -104,7 +104,7 @@ _Explique quais estratégias e heurísticas foram usadas para que a skill funcio
 | Projeto | Stack | `CRITICAL` | `HIGH` | `MEDIUM` | `LOW` | Total de Findings | Relatório Completo |
 |---|---|---:|---:|---:|---:|---:|---|
 | `code-smells-project` | Python / Flask | 4 | 4 | 3 | 3 | **14** | `reports/audit-project-1.md` |
-| `ecommerce-api-legacy` | Node.js / Express | 0 | 0 | 0 | 0 | **0** | `reports/audit-project-2.md` |
+| `ecommerce-api-legacy` | Node.js / Express | 3 | 4 | 3 | 3 | **13** | `reports/audit-project-2.md` |
 | `task-manager-api` | Python / Flask | 0 | 0 | 0 | 0 | **0** | `reports/audit-project-3.md` |
 
 ---
@@ -184,7 +184,36 @@ ecommerce-api-legacy/
 **Depois:**
 ```text
 ecommerce-api-legacy/
-└── _TODO_
+├── api.http
+├── package.json
+└── src/
+    ├── app.js                        # Composition root com DI, init assíncrono e graceful shutdown
+    ├── config/
+    │   ├── settings.js               # Variáveis de ambiente e constantes de domínio
+    │   └── database.js               # Wrapper Promise sqlite3, transações, PRAGMA foreign_keys e ON DELETE CASCADE
+    ├── models/
+    │   ├── userModel.js
+    │   ├── courseModel.js
+    │   ├── enrollmentModel.js
+    │   ├── paymentModel.js
+    │   ├── auditLogModel.js
+    │   └── reportModel.js            # Relatório financeiro em um único LEFT JOIN
+    ├── controllers/
+    │   ├── checkoutController.js     # Checkout transacional com cartão mascarado nos logs
+    │   ├── reportController.js       # Agregação de relatório financeiro
+    │   └── userController.js         # Deleção com validação de ID e 404
+    ├── routes/
+    │   ├── index.js                  # Agregador de routers sob /api
+    │   ├── checkoutRoutes.js
+    │   ├── reportRoutes.js
+    │   └── userRoutes.js
+    ├── middlewares/
+    │   ├── errorHandler.js           # AppError, asyncHandler, 404 e errorHandler JSON centralizado
+    │   └── requestLogger.js          # Log estruturado de requisições HTTP
+    └── utils/
+        ├── crypto.js                 # crypto.scryptSync + randomBytes(16) + timingSafeEqual
+        ├── validators.js             # Validação de payload de checkout e IDs positivos
+        └── logger.js                 # Logger JSON estruturado e mascaramento de cartão
 ```
 
 #### 3. `task-manager-api`
@@ -242,29 +271,29 @@ task-manager-api/
 #### Projeto 2 — `ecommerce-api-legacy`
 
 **Fase 1 — Análise**
-- [ ] Linguagem detectada corretamente
-- [ ] Framework detectado corretamente
-- [ ] Domínio da aplicação descrito corretamente
-- [ ] Número de arquivos analisados condiz com a realidade
+- [x] Linguagem detectada corretamente
+- [x] Framework detectado corretamente
+- [x] Domínio da aplicação descrito corretamente
+- [x] Número de arquivos analisados condiz com a realidade
 
 **Fase 2 — Auditoria**
-- [ ] Relatório segue o template definido nos arquivos de referência
-- [ ] Cada finding tem arquivo e linhas exatos
-- [ ] Findings ordenados por severidade (CRITICAL → LOW)
-- [ ] Mínimo de 5 findings identificados
-- [ ] Detecção de APIs deprecated incluída (se aplicável)
-- [ ] Skill pausa e pede confirmação antes da Fase 3
+- [x] Relatório segue o template definido nos arquivos de referência
+- [x] Cada finding tem arquivo e linhas exatos
+- [x] Findings ordenados por severidade (CRITICAL → LOW)
+- [x] Mínimo de 5 findings identificados
+- [x] Detecção de APIs deprecated incluída (se aplicável)
+- [x] Skill pausa e pede confirmação antes da Fase 3
 
 **Fase 3 — Refatoração**
-- [ ] Estrutura de diretórios segue padrão MVC
-- [ ] Configuração extraída para módulo de config (sem hardcoded)
-- [ ] Models criados para abstrair dados
-- [ ] Views/Routes separadas para visualização ou roteamento
-- [ ] Controllers concentram o fluxo da aplicação
-- [ ] Error handling centralizado
-- [ ] Entry point claro
-- [ ] Aplicação inicia sem erros
-- [ ] Endpoints originais respondem corretamente
+- [x] Estrutura de diretórios segue padrão MVC
+- [x] Configuração extraída para módulo de config (sem hardcoded)
+- [x] Models criados para abstrair dados
+- [x] Views/Routes separadas para visualização ou roteamento
+- [x] Controllers concentram o fluxo da aplicação
+- [x] Error handling centralizado
+- [x] Entry point claro
+- [x] Aplicação inicia sem erros
+- [x] Endpoints originais respondem corretamente
 
 #### Projeto 3 — `task-manager-api`
 
@@ -311,7 +340,13 @@ GET /relatorios/vendas -> HTTP 200: {"dados": {"desconto_aplicavel": 0.0, "fatur
 #### 2. `ecommerce-api-legacy`
 
 ```text
-# Cole aqui os logs de inicialização e respostas dos endpoints (ou adicione screenshots)
+GET /api/admin/financial-report -> HTTP 200: [{"course":"Clean Architecture","revenue":997,"students":[{"student":"Leonan","paid":997}]},{"course":"Docker","revenue":0,"students":[]}]
+{"timestamp":"2026-12-24T21:51:19.099Z","level":"INFO","message":"Processing checkout payment","courseId":2,"maskedCard":"****4444"}
+POST /api/checkout -> HTTP 200: {"msg":"Sucesso","enrollment_id":2}
+{"timestamp":"2026-12-24T21:51:19.121Z","level":"INFO","message":"Processing checkout payment","courseId":1,"maskedCard":"****4444"}
+POST /api/checkout -> HTTP 400: {"error":"Pagamento recusado"}
+GET /api/admin/financial-report -> HTTP 200: [{"course":"Clean Architecture","revenue":997,"students":[{"student":"Leonan","paid":997}]},{"course":"Docker","revenue":497,"students":[{"student":"Guilherme","paid":497}]}]
+DELETE /api/users/2 -> HTTP 200: {"msg":"Usuário e registros relacionados deletados com sucesso","deleted_user_id":2}
 ```
 
 #### 3. `task-manager-api`
@@ -325,7 +360,7 @@ GET /relatorios/vendas -> HTTP 200: {"dados": {"desconto_aplicavel": 0.0, "fatur
 ### Observações sobre o Comportamento em Stacks Diferentes
 
 - **Python / Flask monolítico (`code-smells-project`):** A skill identificou todos os 14 anti-patterns do catálogo (incluindo os 5 da análise manual), desmembrou os 2 monolitos (`models.py` e `controllers.py`) em 6 domínios MVC com Blueprints em `views/`, eliminou SQL Injection e queries N+1, removeu vazamento de senhas/`SECRET_KEY` e preservou os 19 endpoints originais sem adicionar dependências externas.
-- **Node.js / Express (`ecommerce-api-legacy`):** _TODO_
+- **Node.js / Express (`ecommerce-api-legacy`):** A skill adaptou-se perfeitamente ao ecossistema Node.js/CommonJS, identificando 13 findings (com linhas exatas e cobrindo os 5 da análise manual), eliminando o callback hell e o N+1 aninhado com Promises/`async/await` e `LEFT JOIN`, substituindo `badCrypto` por `crypto.scryptSync` nativo, mascarando cartão nos logs, ativando `ON DELETE CASCADE` e mantendo 100% de compatibilidade com `api.http` sem adicionar pacotes npm.
 - **Python / Flask parcialmente estruturado (`task-manager-api`):** _TODO_
 
 ---
