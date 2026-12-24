@@ -103,7 +103,7 @@ _Explique quais estratégias e heurísticas foram usadas para que a skill funcio
 
 | Projeto | Stack | `CRITICAL` | `HIGH` | `MEDIUM` | `LOW` | Total de Findings | Relatório Completo |
 |---|---|---:|---:|---:|---:|---:|---|
-| `code-smells-project` | Python / Flask | 0 | 0 | 0 | 0 | **0** | `reports/audit-project-1.md` |
+| `code-smells-project` | Python / Flask | 4 | 4 | 3 | 3 | **14** | `reports/audit-project-1.md` |
 | `ecommerce-api-legacy` | Node.js / Express | 0 | 0 | 0 | 0 | **0** | `reports/audit-project-2.md` |
 | `task-manager-api` | Python / Flask | 0 | 0 | 0 | 0 | **0** | `reports/audit-project-3.md` |
 
@@ -126,7 +126,46 @@ code-smells-project/
 **Depois:**
 ```text
 code-smells-project/
-└── _TODO_
+├── app.py                        # Factory & composition root enxuto
+├── database.py                   # Conexão por request (flask.g), PRAGMA foreign_keys, schema e seed com hash
+├── requirements.txt
+├── config/
+│   ├── __init__.py
+│   ├── settings.py               # Variáveis de ambiente (SECRET_KEY, DEBUG, HOST, PORT, CORS_ORIGINS)
+│   └── constants.py              # Constantes de domínio, faixas de desconto, limites e status
+├── models/
+│   ├── __init__.py
+│   ├── produto_model.py          # Queries parametrizadas de produtos
+│   ├── usuario_model.py          # Projeção segura sem senha e verificação de hash
+│   ├── pedido_model.py           # LEFT JOIN, batch IN (...) e transações atômicas
+│   ├── relatorio_model.py        # Agregação SQL única de métricas de vendas
+│   ├── health_model.py           # Contagens de saúde do banco
+│   └── admin_model.py            # Operações administrativas transacionais
+├── controllers/
+│   ├── __init__.py
+│   ├── produto_controller.py
+│   ├── usuario_controller.py
+│   ├── pedido_controller.py
+│   ├── relatorio_controller.py
+│   ├── health_controller.py
+│   └── admin_controller.py
+├── views/
+│   ├── __init__.py               # Registro centralizado de Blueprints
+│   ├── produto_routes.py
+│   ├── usuario_routes.py
+│   ├── pedido_routes.py
+│   ├── relatorio_routes.py
+│   ├── health_routes.py
+│   └── admin_routes.py
+├── middlewares/
+│   ├── __init__.py
+│   ├── error_handler.py          # Exceções tipadas (AppError) e handlers JSON centralizados
+│   └── auth_middleware.py        # Decorator require_admin com token Bearer assinado
+└── utils/
+    ├── __init__.py
+    ├── validators.py             # Validações reutilizáveis de payloads e query params
+    ├── security.py               # PBKDF2-HMAC-SHA256 (werkzeug) e tokens assinados (itsdangerous)
+    └── responses.py              # Envelopes padronizados de resposta JSON
 ```
 
 #### 2. `ecommerce-api-legacy`
@@ -176,29 +215,29 @@ task-manager-api/
 #### Projeto 1 — `code-smells-project`
 
 **Fase 1 — Análise**
-- [ ] Linguagem detectada corretamente
-- [ ] Framework detectado corretamente
-- [ ] Domínio da aplicação descrito corretamente
-- [ ] Número de arquivos analisados condiz com a realidade
+- [x] Linguagem detectada corretamente
+- [x] Framework detectado corretamente
+- [x] Domínio da aplicação descrito corretamente
+- [x] Número de arquivos analisados condiz com a realidade
 
 **Fase 2 — Auditoria**
-- [ ] Relatório segue o template definido nos arquivos de referência
-- [ ] Cada finding tem arquivo e linhas exatos
-- [ ] Findings ordenados por severidade (CRITICAL → LOW)
-- [ ] Mínimo de 5 findings identificados
-- [ ] Detecção de APIs deprecated incluída (se aplicável)
-- [ ] Skill pausa e pede confirmação antes da Fase 3
+- [x] Relatório segue o template definido nos arquivos de referência
+- [x] Cada finding tem arquivo e linhas exatos
+- [x] Findings ordenados por severidade (CRITICAL → LOW)
+- [x] Mínimo de 5 findings identificados
+- [x] Detecção de APIs deprecated incluída (se aplicável)
+- [x] Skill pausa e pede confirmação antes da Fase 3
 
 **Fase 3 — Refatoração**
-- [ ] Estrutura de diretórios segue padrão MVC
-- [ ] Configuração extraída para módulo de config (sem hardcoded)
-- [ ] Models criados para abstrair dados
-- [ ] Views/Routes separadas para visualização ou roteamento
-- [ ] Controllers concentram o fluxo da aplicação
-- [ ] Error handling centralizado
-- [ ] Entry point claro
-- [ ] Aplicação inicia sem erros
-- [ ] Endpoints originais respondem corretamente
+- [x] Estrutura de diretórios segue padrão MVC
+- [x] Configuração extraída para módulo de config (sem hardcoded)
+- [x] Models criados para abstrair dados
+- [x] Views/Routes separadas para visualização ou roteamento
+- [x] Controllers concentram o fluxo da aplicação
+- [x] Error handling centralizado
+- [x] Entry point claro
+- [x] Aplicação inicia sem erros
+- [x] Endpoints originais respondem corretamente
 
 #### Projeto 2 — `ecommerce-api-legacy`
 
@@ -261,7 +300,12 @@ task-manager-api/
 #### 1. `code-smells-project`
 
 ```text
-# Cole aqui os logs de inicialização e respostas dos endpoints (ou adicione screenshots)
+2026-12-24 18:27:00,619 [INFO] database: Database initialized successfully
+GET /health -> HTTP 200: {"counts": {"pedidos": 0, "produtos": 10, "usuarios": 3}, "database": "connected", "status": "ok", "versao": "1.0.0"}
+GET /produtos -> HTTP 200: {"sucesso": true, "total_itens": 10, "primeiro": "Notebook Gamer"}
+GET /usuarios/1 -> HTTP 200: {"dados": {"criado_em": "2026-12-24 21:27:01", "email": "admin@loja.com", "id": 1, "nome": "Admin", "tipo": "admin"}, "sucesso": true}
+POST /login -> HTTP 200: {"dados": {"email": "admin@loja.com", "id": 1, "nome": "Admin", "tipo": "admin"}, "mensagem": "Login OK", "sucesso": true, "token": "eyJ1c3VhcmlvX2lkIjoxLCJl..."}
+GET /relatorios/vendas -> HTTP 200: {"dados": {"desconto_aplicavel": 0.0, "faturamento_bruto": 0.0, "faturamento_liquido": 0.0, "pedidos_aprovados": 0, "pedidos_cancelados": 0, "pedidos_pendentes": 0, "ticket_medio": 0, "total_pedidos": 0}, "sucesso": true}
 ```
 
 #### 2. `ecommerce-api-legacy`
@@ -280,7 +324,7 @@ task-manager-api/
 
 ### Observações sobre o Comportamento em Stacks Diferentes
 
-- **Python / Flask monolítico (`code-smells-project`):** _TODO_
+- **Python / Flask monolítico (`code-smells-project`):** A skill identificou todos os 14 anti-patterns do catálogo (incluindo os 5 da análise manual), desmembrou os 2 monolitos (`models.py` e `controllers.py`) em 6 domínios MVC com Blueprints em `views/`, eliminou SQL Injection e queries N+1, removeu vazamento de senhas/`SECRET_KEY` e preservou os 19 endpoints originais sem adicionar dependências externas.
 - **Node.js / Express (`ecommerce-api-legacy`):** _TODO_
 - **Python / Flask parcialmente estruturado (`task-manager-api`):** _TODO_
 
