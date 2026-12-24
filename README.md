@@ -53,47 +53,60 @@ Levantamento manual dos problemas arquiteturais, de segurança e de qualidade de
 
 ### Decisões de Design (`SKILL.md` e Arquivos de Referência)
 
-_Descreva como o `SKILL.md` foi estruturado nas 3 fases (Análise, Auditoria com confirmação humana e Refatoração com validação) e como as responsabilidades foram divididas entre os arquivos de referência:_
+A skill `refactor-arch` foi estruturada em `.agents/skills/refactor-arch/` seguindo o princípio de **carregamento progressivo de contexto** (*progressive disclosure*): o `SKILL.md` orquestra as 3 fases sequenciais (Análise, Auditoria com *gate* obrigatório de confirmação humana e Refatoração com autoauditoria e validação), enquanto o conhecimento de domínio fica distribuído em 5 arquivos de referência em Markdown carregados apenas na fase correspondente:
 
 ```text
-refactor-arch/
+.agents/skills/refactor-arch/
 ├── SKILL.md
 └── references/
-    ├── ...
+    ├── project-analysis.md       # Fase 1 — Heurísticas de análise e classificação de maturidade
+    ├── antipatterns-catalog.md   # Fase 2 — Catálogo com 14 anti-patterns (AP-01 a AP-14)
+    ├── audit-report-template.md  # Fase 2 — Template padronizado do relatório de auditoria
+    ├── mvc-guidelines.md         # Fase 3 — Responsabilidades de camadas e layouts MVC alvo
+    └── refactoring-playbook.md   # Fase 3 — Padrões antes/depois e protocolo de validação
 ```
 
-- **`SKILL.md`:** _TODO_
-- **Análise de projeto:** _TODO_
-- **Catálogo de anti-patterns:** _TODO_
-- **Template de relatório:** _TODO_
-- **Guidelines de arquitetura (MVC):** _TODO_
-- **Playbook de refatoração:** _TODO_
+- **`SKILL.md`:** Define as regras globais (agnosticismo, evidência baseada em arquivo/linha exatos, *gate* humano obrigatório em texto plano antes de alterar arquivos, retrocompatibilidade de endpoints e zero dependências desnecessárias) e o passo a passo das Fases 1, 2 e 3.
+- **Análise de projeto (`project-analysis.md`):** Heurísticas para ignorar artefatos gerados, detectar linguagem/framework/versões via manifestos, identificar drivers SQL/ORMs, mapear endpoints e classificar a maturidade arquitetural (*Monolithic / Flat*, *Partially Layered* ou *Layered with Violations*).
+- **Catálogo de anti-patterns (`antipatterns-catalog.md`):** 14 anti-patterns (`AP-01` a `AP-14`) com sinais objetivos de detecção, impacto e escala de severidade (`CRITICAL` → `LOW`), incluindo seção dedicada a APIs deprecated em Python/Flask/SQLAlchemy e Node.js/Express.
+- **Template de relatório (`audit-report-template.md`):** Estrutura fixa do relatório de auditoria com ordenação obrigatória por severidade, contagem no sumário, uso dos IDs `AP-XX` e pausa explícita `[y/n]` antes da Fase 3.
+- **Guidelines de arquitetura (`mvc-guidelines.md`):** Matriz de responsabilidades (*deve fazer* / *não deve fazer*) para `config/`, `database`, `models/`, `controllers/`, `views/` (ou `routes/`), `middlewares/` e entry point, com layouts de referência por stack e regras de adaptação para projetos já parcialmente organizados.
+- **Playbook de refatoração (`refactoring-playbook.md`):** Padrões concretos de transformação antes/depois cobrindo os anti-patterns do catálogo (em Python e Node.js) + protocolo obrigatório de autoauditoria e smoke tests na Fase 3.
 
 ### Catálogo de Anti-patterns Incluídos
 
-| # | Anti-pattern | Severidade | Motivo da Inclusão |
+| ID | Anti-pattern | Severidade | Motivo da Inclusão |
 |---|---|---|---|
-| 1 | _TODO_ | `CRITICAL` | _TODO_ |
-| 2 | _TODO_ | `CRITICAL` | _TODO_ |
-| 3 | _TODO_ | `HIGH` | _TODO_ |
-| 4 | _TODO_ | `HIGH` | _TODO_ |
-| 5 | _TODO_ | `MEDIUM` | _TODO_ |
-| 6 | _TODO_ | `MEDIUM` | _TODO_ |
-| 7 | _TODO (ex: APIs Deprecated)_ | `MEDIUM` / `LOW` | _TODO_ |
-| 8 | _TODO_ | `LOW` | _TODO_ |
+| `AP-01` | SQL Injection & Arbitrary Query Execution | `CRITICAL` | Prevenir concatenação de input em SQL e endpoints administrativos sem autenticação/com execução arbitrária. |
+| `AP-02` | Hardcoded Credentials & Sensitive Data Exposure | `CRITICAL` | Eliminar segredos em código-fonte (`SECRET_KEY`, senhas DB/SMTP) e vazamentos de `senha`/cartão em logs e JSON. |
+| `AP-03` | God Class / God Module | `CRITICAL` | Quebrar monolitos que concentram múltiplos domínios, banco, regras de negócio e roteamento no mesmo arquivo. |
+| `AP-04` | Insecure Cryptography & Broken Authentication | `CRITICAL` | Substituir hashes fracos/customizados (`MD5`, `badCrypto`) e tokens falsos por soluções seguras nativas/bundled. |
+| `AP-05` | Fat Routes / Fat Controllers & Layer Violation | `HIGH` | Remover SQL direto e regras pesadas de rotas/entry-points (inclusive `/health` e `/admin/*`) e separar domínios misturados. |
+| `AP-06` | Mutable Global State & Tight Coupling | `HIGH` | Eliminar caches globais sem limite, conexões SQLite globais compartilhadas entre threads e acoplamento no boot. |
+| `AP-07` | Callback Hell, Swallowed Exceptions & Missing Error Middleware | `HIGH` | Trocar callbacks aninhados por `async/await`, eliminar `except:` bare e centralizar tratamento de erros sem vazar `str(e)`. |
+| `AP-08` | Deprecated APIs & Unsafe Runtime Configuration | `HIGH` | Detectar APIs obsoletas (`datetime.utcnow()`, `Model.query.get()`, `new Buffer()`, etc.) e `debug=True` hardcoded. |
+| `AP-09` | N+1 Queries & Missing Referential Integrity | `MEDIUM` | Eliminar queries em loops com `JOIN`/eager loading e garantir `PRAGMA foreign_keys = ON` + `FOREIGN KEY`/`ON DELETE`. |
+| `AP-10` | Code Duplication & Dead Code | `MEDIUM` | Extrair validações duplicadas, reaproveitar métodos de model existentes (ex.: `is_overdue()`) e remover módulos mortos. |
+| `AP-11` | Missing Input Validation, Raw Console Logging & Inconsistent Responses | `MEDIUM` | Padronizar validação de payloads/params, substituir `print()`/`console.log()` por logger estruturado e uniformizar JSON. |
+| `AP-12` | Magic Numbers & Hardcoded Literals | `LOW` | Centralizar faixas, limites, taxas, status e configurações em constantes `UPPER_SNAKE_CASE`. |
+| `AP-13` | Poor Naming & Shadowing Built-ins | `LOW` | Renomear variáveis crípticas/numeradas (`cursor2`, `u`, `cid`, `d`) e evitar sombreamento de built-ins (`id`). |
+| `AP-14` | Non-Idiomatic Code Patterns | `LOW` | Adotar construções idiomáticas de Python 3 (f-strings, `isinstance`, `+=`) e JS moderno (`const`, `async/await`). |
 
 ### Garantia de Agnosticismo de Tecnologia
 
-_Explique quais estratégias e heurísticas foram usadas para que a skill funcione tanto em Python/Flask quanto em Node.js/Express (e em projetos monolíticos vs. parcialmente estruturados) sem acoplamento a uma única linguagem ou framework:_
-
-- _TODO_
+- **Heurísticas baseadas em manifestos e padrões estruturais:** a Fase 1 inspeciona manifestos (`requirements.txt`, `package.json`, `pom.xml`, `go.mod`, etc.) e classifica a maturidade do projeto em vez de assumir uma linguagem ou estrutura fixa.
+- **Catálogo orientado a conceitos arquiteturais e sinais multi-stack:** cada `AP-XX` descreve o anti-pattern de forma independente de tecnologia e lista sinais concretos equivalentes em diferentes ecossistemas (ex.: `cursor.execute` / `Model.query.get` em Python e `db.all` / callbacks aninhados em Node.js).
+- **Adaptação à maturidade na Fase 3:** em projetos monolíticos cria toda a árvore MVC do zero; em projetos parcialmente organizados preserva convenções saudáveis já existentes (como `routes/` com Blueprints e Flask-SQLAlchemy no Projeto 3) e introduz apenas as camadas ausentes (`controllers/`, `config/`, `middlewares/`).
+- **Zero dependências externas desnecessárias:** prioriza bibliotecas padrão ou já presentes no projeto (`werkzeug.security`, `itsdangerous`, `logging` no Flask; `crypto.scryptSync`, `randomBytes` no Node.js).
 
 ### Desafios Encontrados e Soluções
 
-- **Desafio 1:** _TODO_
-  - **Solução:** _TODO_
-- **Desafio 2:** _TODO_
-  - **Solução:** _TODO_
+- **Desafio 1 — Garantir varredura completa de achados `MEDIUM` e `LOW`:** inicialmente agentes tendiam a focar apenas em achados `CRITICAL`/`HIGH` e resumir ou omitir problemas como N+1, magic numbers e nomes ruins.
+  - **Solução:** tornou-se obrigatório no `SKILL.md` e no `audit-report-template.md` auditar explicitamente de `AP-01` a `AP-14` com os IDs exatos e verificação dedicada de loops, duplicação, constantes e nomenclatura.
+- **Desafio 2 — Pausa humana real antes da Fase 3 e validação baseada em evidências:** evitar que o agente modificasse arquivos antes da aprovação ou afirmasse que um problema foi resolvido sem checar o código final.
+  - **Solução:** adicionou-se a regra de *Mandatory Human Gate* (imprimindo o relatório completo em Markdown antes de pedir `[y/n]`) e o *Phase 3 Self-Audit & Validation Protocol* exigindo busca ativa nos arquivos refatorados + smoke tests antes do resumo final.
+- **Desafio 3 — Caminho do relatório ao executar a skill dentro do subdiretório do projeto:** na execução do Projeto 2 (`ecommerce-api-legacy`), o relatório foi salvo inicialmente em `ecommerce-api-legacy/reports/audit-project-2.md` em vez da pasta raiz `reports/`.
+  - **Solução:** moveu-se o relatório para `reports/audit-project-2.md` e verificou-se o caminho raiz na execução do Projeto 3 (`reports/audit-project-3.md`).
 
 ---
 
@@ -105,7 +118,7 @@ _Explique quais estratégias e heurísticas foram usadas para que a skill funcio
 |---|---|---:|---:|---:|---:|---:|---|
 | `code-smells-project` | Python / Flask | 4 | 4 | 3 | 3 | **14** | `reports/audit-project-1.md` |
 | `ecommerce-api-legacy` | Node.js / Express | 3 | 4 | 3 | 3 | **13** | `reports/audit-project-2.md` |
-| `task-manager-api` | Python / Flask | 0 | 0 | 0 | 0 | **0** | `reports/audit-project-3.md` |
+| `task-manager-api` | Python / Flask | 2 | 4 | 3 | 3 | **12** | `reports/audit-project-3.md` |
 
 ---
 
@@ -234,8 +247,44 @@ task-manager-api/
 **Depois:**
 ```text
 task-manager-api/
-└── _TODO_
+├── app.py                        # Application Factory (create_app) enxuto
+├── database.py                   # SQLAlchemy + listener PRAGMA foreign_keys = ON + UTCDateTime
+├── seed.py                       # Seed compatível com create_app(), senhas com hash seguro e UTC aware
+├── .env.example                  # Exemplo de variáveis de ambiente
+├── requirements.txt
+├── config/
+│   ├── __init__.py
+│   ├── settings.py               # Configurações via env vars (SECRET_KEY, DATABASE_URL, DEBUG, HOST, PORT)
+│   └── constants.py              # Limites, status, papéis, prioridades e formatos centralizados
+├── models/
+│   ├── __init__.py
+│   ├── user.py                   # werkzeug.security (PBKDF2/scrypt), sem vazamento de password, queries SQLAlchemy 2.0
+│   ├── task.py                   # joinedload, ondelete CASCADE/SET NULL, agregações SQL e is_overdue() reutilizado
+│   └── category.py               # Contagem de tasks via outerjoin/group_by
+├── controllers/
+│   ├── __init__.py
+│   ├── user_controller.py
+│   ├── task_controller.py
+│   ├── category_controller.py    # Extraído de report_routes.py
+│   ├── report_controller.py
+│   └── health_controller.py      # Extraído de app.py
+├── routes/
+│   ├── __init__.py               # Registro centralizado dos 5 Blueprints
+│   ├── user_routes.py
+│   ├── task_routes.py
+│   ├── category_routes.py        # Novo Blueprint dedicado para /categories
+│   ├── report_routes.py
+│   └── health_routes.py          # Novo Blueprint dedicado para / e /health
+├── middlewares/
+│   ├── __init__.py
+│   └── error_handler.py          # AppError, HTTPException, IntegrityError, SQLAlchemyError e rollback automático
+└── utils/
+    ├── __init__.py
+    ├── auth.py                   # Tokens assinados com itsdangerous.URLSafeTimedSerializer
+    ├── validators.py             # Validação centralizada de JSON, tipos, cores hex e query params
+    └── helpers.py                # utc_now() (timezone.utc), normalize_utc(), format_timestamp() e calculate_percentage()
 ```
+*(O módulo morto `services/notification_service.py` com credenciais SMTP hardcoded foi removido.)*
 
 ---
 
@@ -298,29 +347,29 @@ task-manager-api/
 #### Projeto 3 — `task-manager-api`
 
 **Fase 1 — Análise**
-- [ ] Linguagem detectada corretamente
-- [ ] Framework detectado corretamente
-- [ ] Domínio da aplicação descrito corretamente
-- [ ] Número de arquivos analisados condiz com a realidade
+- [x] Linguagem detectada corretamente
+- [x] Framework detectado corretamente
+- [x] Domínio da aplicação descrito corretamente
+- [x] Número de arquivos analisados condiz com a realidade
 
 **Fase 2 — Auditoria**
-- [ ] Relatório segue o template definido nos arquivos de referência
-- [ ] Cada finding tem arquivo e linhas exatos
-- [ ] Findings ordenados por severidade (CRITICAL → LOW)
-- [ ] Mínimo de 5 findings identificados
-- [ ] Detecção de APIs deprecated incluída (se aplicável)
-- [ ] Skill pausa e pede confirmação antes da Fase 3
+- [x] Relatório segue o template definido nos arquivos de referência
+- [x] Cada finding tem arquivo e linhas exatos
+- [x] Findings ordenados por severidade (CRITICAL → LOW)
+- [x] Mínimo de 5 findings identificados
+- [x] Detecção de APIs deprecated incluída (se aplicável)
+- [x] Skill pausa e pede confirmação antes da Fase 3
 
 **Fase 3 — Refatoração**
-- [ ] Estrutura de diretórios segue padrão MVC
-- [ ] Configuração extraída para módulo de config (sem hardcoded)
-- [ ] Models criados para abstrair dados
-- [ ] Views/Routes separadas para visualização ou roteamento
-- [ ] Controllers concentram o fluxo da aplicação
-- [ ] Error handling centralizado
-- [ ] Entry point claro
-- [ ] Aplicação inicia sem erros
-- [ ] Endpoints originais respondem corretamente
+- [x] Estrutura de diretórios segue padrão MVC
+- [x] Configuração extraída para módulo de config (sem hardcoded)
+- [x] Models criados para abstrair dados
+- [x] Views/Routes separadas para visualização ou roteamento
+- [x] Controllers concentram o fluxo da aplicação
+- [x] Error handling centralizado
+- [x] Entry point claro
+- [x] Aplicação inicia sem erros
+- [x] Endpoints originais respondem corretamente
 
 ---
 
@@ -352,7 +401,16 @@ DELETE /api/users/2 -> HTTP 200: {"msg":"Usuário e registros relacionados delet
 #### 3. `task-manager-api`
 
 ```text
-# Cole aqui os logs de inicialização e respostas dos endpoints (ou adicione screenshots)
+Seed concluído com sucesso!
+  3 usuários
+  4 categorias
+  10 tasks
+GET /health -> HTTP 200: {"status": "ok", "timestamp": "2026-12-24T22:18:44.072331+00:00"}
+2026-12-24 19:18:44,582 [INFO] controllers.user_controller: User authenticated: id=1
+POST /login -> HTTP 200: {"message": "Login realizado com sucesso", "token": "eyJ1c2VyX2lkIjoxLCJlbWFp...", "user": {"active": true, "created_at": "2026-12-24T22:18:44.062823+00:00", "email": "joao@email.com", "id": 1, "name": "João Silva", "role": "admin"}}
+GET /tasks -> HTTP 200: {"total_tasks": 10, "primeira": "Implementar autenticação JWT", "overdue": true}
+GET /tasks/stats -> HTTP 200: {"cancelled": 1, "completion_rate": 9.09, "done": 1, "in_progress": 3, "overdue": 2, "pending": 6, "total": 11}
+GET /reports/summary -> HTTP 200: {"overview": {"total_categories": 4, "total_tasks": 10, "total_users": 3}, "overdue_count": 2}
 ```
 
 ---
@@ -361,7 +419,7 @@ DELETE /api/users/2 -> HTTP 200: {"msg":"Usuário e registros relacionados delet
 
 - **Python / Flask monolítico (`code-smells-project`):** A skill identificou todos os 14 anti-patterns do catálogo (incluindo os 5 da análise manual), desmembrou os 2 monolitos (`models.py` e `controllers.py`) em 6 domínios MVC com Blueprints em `views/`, eliminou SQL Injection e queries N+1, removeu vazamento de senhas/`SECRET_KEY` e preservou os 19 endpoints originais sem adicionar dependências externas.
 - **Node.js / Express (`ecommerce-api-legacy`):** A skill adaptou-se perfeitamente ao ecossistema Node.js/CommonJS, identificando 13 findings (com linhas exatas e cobrindo os 5 da análise manual), eliminando o callback hell e o N+1 aninhado com Promises/`async/await` e `LEFT JOIN`, substituindo `badCrypto` por `crypto.scryptSync` nativo, mascarando cartão nos logs, ativando `ON DELETE CASCADE` e mantendo 100% de compatibilidade com `api.http` sem adicionar pacotes npm.
-- **Python / Flask parcialmente estruturado (`task-manager-api`):** _TODO_
+- **Python / Flask parcialmente estruturado (`task-manager-api`):** A skill reconheceu a arquitetura *Partially Layered* (15 arquivos, 22 endpoints), preservou Flask-SQLAlchemy em `models/` e Blueprints em `routes/`, introduziu `config/`, `controllers/` e `middlewares/`, separou `category_routes.py` e `health_routes.py`, removeu o código morto (`services/notification_service.py`), eliminou 21 usos de `datetime.utcnow()` e 16 de `Model.query.get()` (APIs deprecated), trocou MD5/`fake-jwt-token` por `werkzeug.security` + `itsdangerous` e eliminou todos os N+1 com `joinedload`/`outerjoin`/`case`.
 
 ---
 
@@ -369,7 +427,7 @@ DELETE /api/users/2 -> HTTP 200: {"msg":"Usuário e registros relacionados delet
 
 ### Pré-requisitos
 
-- **Ferramenta de Agente:** _[Claude Code / Gemini CLI / OpenAI Codex]_ instalada, autenticada e configurada
+- **Ferramenta de Agente:** Antigravity CLI (skills em `.agents/skills/refactor-arch/`) instalado, autenticado e configurado
 - **Python:** 3.10+ e `pip` / `venv` (para `code-smells-project` e `task-manager-api`)
 - **Node.js:** 18+ e `npm` (para `ecommerce-api-legacy`)
 
@@ -379,21 +437,21 @@ DELETE /api/users/2 -> HTTP 200: {"msg":"Usuário e registros relacionados delet
 
 ```bash
 cd code-smells-project
-# Comando da ferramenta escolhida (ex: claude "/refactor-arch")
+agy -i "/refactor-arch"
 ```
 
 #### 2. `ecommerce-api-legacy`
 
 ```bash
 cd ecommerce-api-legacy
-# Comando da ferramenta escolhida (ex: claude "/refactor-arch")
+agy -i "/refactor-arch"
 ```
 
 #### 3. `task-manager-api`
 
 ```bash
 cd task-manager-api
-# Comando da ferramenta escolhida (ex: claude "/refactor-arch")
+agy -i "refactor-arch"
 ```
 
 ### Como Validar que a Refatoração Funcionou

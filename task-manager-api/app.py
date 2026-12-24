@@ -1,34 +1,41 @@
+"""Thin Flask composition root and application factory."""
+import logging
 from flask import Flask
 from flask_cors import CORS
-from database import db
-from routes.task_routes import task_bp
-from routes.user_routes import user_bp
-from routes.report_routes import report_bp
-import os, sys, json, datetime
 
-app = Flask(__name__)
+from config.settings import Settings
+from database import init_db
+from middlewares.error_handler import register_error_handlers
+import models  # noqa: F401 — ensure ORM models are registered before create_all
+from routes import register_blueprints
 
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///tasks.db'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['SECRET_KEY'] = 'super-secret-key-123'
 
-CORS(app)
-db.init_app(app)
+def _configure_logging(level_name):
+    level = getattr(logging, level_name, logging.INFO)
+    logging.basicConfig(
+        level=level,
+        format='%(asctime)s [%(levelname)s] %(name)s: %(message)s',
+    )
 
-app.register_blueprint(task_bp)
-app.register_blueprint(user_bp)
-app.register_blueprint(report_bp)
 
-@app.route('/health')
-def health():
-    return {'status': 'ok', 'timestamp': str(datetime.datetime.now())}
+def create_app(config_object=Settings):
+    """Build and configure the Flask MVC application."""
+    app = Flask(__name__)
+    app.config.from_object(config_object)
 
-@app.route('/')
-def index():
-    return {'message': 'Task Manager API', 'version': '1.0'}
+    _configure_logging(app.config.get('LOG_LEVEL', 'INFO'))
+    CORS(app)
+    init_db(app)
+    register_blueprints(app)
+    register_error_handlers(app)
 
-with app.app_context():
-    db.create_all()
+    return app
+
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    application = create_app()
+    application.run(
+        debug=application.config['DEBUG'],
+        host=application.config['HOST'],
+        port=application.config['PORT'],
+    )
